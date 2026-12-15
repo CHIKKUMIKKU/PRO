@@ -350,6 +350,7 @@ class BrowserTabState(
     private val subtitleRegex = Regex("\\.(srt|vtt)(\\?|$)", RegexOption.IGNORE_CASE)
 
     fun currentUa(): String = cachedUserAgent
+    fun currentPageUrl(): String = cachedPageUrl.ifBlank { pageUrl }
 
     fun cancelActiveScan() {
         activeScanGeneration++
@@ -1122,8 +1123,6 @@ class BrowserTabState(
     }
 
     fun resetCleanToGoogle(profile: UserAgentProfile) {
-        extensionBridge?.detach()
-        extensionBridge = null
         cancelActiveScan()
         exitFullscreen()
         web.stopLoading()
@@ -1149,6 +1148,8 @@ class BrowserTabState(
     }
 
     fun destroy() {
+        extensionBridge?.detach()
+        extensionBridge = null
         cancelActiveScan()
         exitFullscreen()
         web.stopLoading()

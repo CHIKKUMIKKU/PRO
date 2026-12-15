@@ -103,7 +103,7 @@ class SnaglyExtensionBridge(
         val count = maxOf(tabState.streams.count { !it.isAudio }, tabState.extensionDetectedCards)
         return JSONObject()
             .put("tabId", tabState.id.hashCode() and 0x7FFFFFFF)
-            .put("url", tabState.cachedPageUrl)
+            .put("url", tabState.currentPageUrl())
             .put("title", tabState.pageTitle)
             .put("foundCount", count)
             .toString()
@@ -126,7 +126,7 @@ class SnaglyExtensionBridge(
 
         return when (type) {
             "snagly:overlayGetState" -> {
-                val pageUrl = msg.optString("pageUrl").ifBlank { tabState.cachedPageUrl }
+                val pageUrl = msg.optString("pageUrl").ifBlank { tabState.currentPageUrl() }
                 val siteEnabled = SnaglyExtensionStore.isSiteDetectionEnabled(context, pageUrl)
                 val hints = msg.optJSONArray("srcHints")
                 val hintCount = hints?.length() ?: 0
@@ -143,7 +143,6 @@ class SnaglyExtensionBridge(
             }
 
             "snagly:overlayResolveResolutions" -> {
-                val pageUrl = msg.optString("pageUrl").ifBlank { tabState.cachedPageUrl }
                 val cardLink = msg.optString("cardLink")
                 val videoSrc = msg.optString("videoSrc")
                 val srcHints = msg.optJSONArray("srcHints")
@@ -203,13 +202,14 @@ class SnaglyExtensionBridge(
                     }
                 }
                 if (videoSrc.startsWith("http") && seenUrls.add(videoSrc)) {
+                    val videoH = msg.optInt("videoH", 0)
                     options.put(
                         JSONObject()
                             .put("url", videoSrc)
                             .put("kind", if (videoSrc.contains(".m3u8", true)) "hls" else "file")
                             .put("ext", "mp4")
-                            .put("h", msg.optInt("videoH", 0))
-                            .put("label", if (msg.optInt("videoH", 0) > 0) "${msg.optInt("videoH")}p" else "Video")
+                            .put("h", videoH)
+                            .put("label", if (videoH > 0) "${videoH}p" else "Video")
                             .put("proOnly", false)
                     )
                 }
@@ -226,7 +226,7 @@ class SnaglyExtensionBridge(
                 val option = msg.optJSONObject("option")
                 val targetUrl = option?.optString("url").orEmpty().ifBlank { msg.optString("pageUrl") }
                 val title = msg.optString("title").ifBlank { tabState.pageTitle }
-                val pageUrl = msg.optString("pageUrl").ifBlank { tabState.cachedPageUrl }
+                val pageUrl = msg.optString("pageUrl").ifBlank { tabState.currentPageUrl() }
                 val optHeight = option?.optInt("h", 0) ?: 0
                 val targetH = if (optHeight > 0) optHeight else SnaglyExtensionStore.resolveTargetDownloadHeight(context)
                 val audioUrl = option?.optString("audioUrl")?.takeIf { it.startsWith("http") }
@@ -240,7 +240,7 @@ class SnaglyExtensionBridge(
                             height = targetH,
                             fastAria = true,
                             title = sanitizeMediaTitle(title),
-                            agent = tabState.cachedUserAgent,
+                            agent = tabState.currentUa(),
                             referer = pageUrl,
                             knownSize = sizeBytes,
                             audioUrl = audioUrl
@@ -310,8 +310,8 @@ class SnaglyExtensionBridge(
                                 height = effectiveHeight,
                                 fastAria = true,
                                 title = sanitizeMediaTitle(itemTitle),
-                                agent = tabState.cachedUserAgent,
-                                referer = tabState.cachedPageUrl
+                                agent = tabState.currentUa(),
+                                referer = tabState.currentPageUrl()
                             )
                         }
                     }

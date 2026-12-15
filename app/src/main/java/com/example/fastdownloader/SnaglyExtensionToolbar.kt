@@ -1,6 +1,7 @@
 package com.example.fastdownloader
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.graphics.Color as AndroidColor
 import android.os.Handler
 import android.os.Looper
@@ -19,9 +20,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -77,6 +80,55 @@ fun SnaglyToolbarIconButton(
     }
 }
 
+class SnaglyPopupJsBridge(
+    private val context: Context,
+    private val tabState: BrowserTabState,
+    private val onHeightMeasured: (Int) -> Unit
+) {
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    @JavascriptInterface
+    fun getStorageAllJson(): String = SnaglyExtensionStore.exportAllAsJson(context)
+
+    @JavascriptInterface
+    fun setStoragePatchJson(patchJson: String) {
+        SnaglyExtensionStore.applyPatchJson(context, patchJson)
+    }
+
+    @JavascriptInterface
+    fun removeStorageKeysJson(keysJson: String) {
+        SnaglyExtensionStore.removeKeysJson(context, keysJson)
+    }
+
+    @JavascriptInterface
+    fun getActiveTabJson(): String {
+        val count = maxOf(tabState.streams.count { !it.isAudio }, tabState.extensionDetectedCards)
+        return JSONObject()
+            .put("tabId", tabState.id.hashCode() and 0x7FFFFFFF)
+            .put("url", tabState.currentPageUrl())
+            .put("title", tabState.pageTitle)
+            .put("foundCount", count)
+            .toString()
+    }
+
+    @JavascriptInterface
+    fun setBulkSelectForActiveTab(origin: String, enabled: Boolean) {
+        SnaglyExtensionStore.setBulkSelectForOrigin(context, origin, enabled)
+    }
+
+    @JavascriptInterface
+    fun notifyStateChanged() {
+        tabState.extensionBridge?.pushStreamsUpdated()
+    }
+
+    @JavascriptInterface
+    fun setPopupHeight(heightCssPx: Int) {
+        if (heightCssPx in 180..480) {
+            mainHandler.post { onHeightMeasured(heightCssPx) }
+        }
+    }
+}
+
 /**
  * Desktop-style compact floating dropdown PopupWindow (~292dp wide, dynamic wrap_content height)
  * anchored directly below the top-right Snagly toolbar icon.
@@ -94,7 +146,6 @@ fun SnaglyAnchoredExtensionPopup(
 
     val context = LocalContext.current
     val density = LocalDensity.current
-    val mainHandler = remember { Handler(Looper.getMainLooper()) }
     var contentHeightDp by remember { mutableIntStateOf(308) }
     val detectedCount = maxOf(tabState.streams.count { !it.isAudio }, tabState.extensionDetectedCards)
 
@@ -102,48 +153,11 @@ fun SnaglyAnchoredExtensionPopup(
     val xOffsetPx = with(density) { (-6).dp.roundToPx() }
 
     val popupBridge = remember(tabState.id) {
-        object {
-            @JavascriptInterface
-            fun getStorageAllJson(): String = SnaglyExtensionStore.exportAllAsJson(context)
-
-            @JavascriptInterface
-            fun setStoragePatchJson(patchJson: String) {
-                SnaglyExtensionStore.applyPatchJson(context, patchJson)
-            }
-
-            @JavascriptInterface
-            fun removeStorageKeysJson(keysJson: String) {
-                SnaglyExtensionStore.removeKeysJson(context, keysJson)
-            }
-
-            @JavascriptInterface
-            fun getActiveTabJson(): String {
-                val count = maxOf(tabState.streams.count { !it.isAudio }, tabState.extensionDetectedCards)
-                return JSONObject()
-                    .put("tabId", tabState.id.hashCode() and 0x7FFFFFFF)
-                    .put("url", tabState.cachedPageUrl)
-                    .put("title", tabState.pageTitle)
-                    .put("foundCount", count)
-                    .toString()
-            }
-
-            @JavascriptInterface
-            fun setBulkSelectForActiveTab(origin: String, enabled: Boolean) {
-                SnaglyExtensionStore.setBulkSelectForOrigin(context, origin, enabled)
-            }
-
-            @JavascriptInterface
-            fun notifyStateChanged() {
-                tabState.extensionBridge?.pushStreamsUpdated()
-            }
-
-            @JavascriptInterface
-            fun setPopupHeight(heightCssPx: Int) {
-                if (heightCssPx in 180..480) {
-                    mainHandler.post { contentHeightDp = heightCssPx }
-                }
-            }
-        }
+        SnaglyPopupJsBridge(
+            context = context,
+            tabState = tabState,
+            onHeightMeasured = { measuredDp -> contentHeightDp = measuredDp }
+        )
     }
 
     Popup(
@@ -157,13 +171,27 @@ fun SnaglyAnchoredExtensionPopup(
             clippingEnabled = true
         )
     ) {
-        var webViewRef: WebView? = remember { null }
+        var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
-        LaunchedEffect(detectedCount, tabState.cachedPageUrl) {
+        LaunchedEffect(detectedCount, tabState.pageUrl, webViewRef) {
             webViewRef?.evaluateJavascript(
                 "window.__snaglyPopupRefresh && window.__snaglyPopupRefresh($detectedCount);",
                 null
             )
+        }
+
+        DisposableEffect(Unit) {
+            onDispose {
+                val view = webViewRef
+                webViewRef = null
+                if (view != null) {
+                    runCatching {
+                        view.removeJavascriptInterface("__snaglyNative")
+                        view.stopLoading()
+                        view.destroy()
+                    }
+                }
+            }
         }
 
         AndroidView(
@@ -195,13 +223,6 @@ fun SnaglyAnchoredExtensionPopup(
                     }
                     loadUrl("file:///android_asset/snagly_ext/popup.html")
                     webViewRef = this
-                }
-            },
-            onRelease = { view ->
-                runCatching {
-                    view.removeJavascriptInterface("__snaglyNative")
-                    view.stopLoading()
-                    view.destroy()
                 }
             }
         )
