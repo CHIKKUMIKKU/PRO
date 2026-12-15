@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Snagly</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <main class="sn-card" id="snaglyPopupCard" role="dialog" aria-label="Snagly Controls">
+    <!-- 1. Compact Header Row -->
+    <header class="sn-header">
+      <div class="sn-brand">
+        <svg class="sn-logo" viewBox="0 0 64 64" width="20" height="20" aria-hidden="true">
+          <defs>
+            <linearGradient id="snLogoGrad" x1="20%" y1="10%" x2="80%" y2="95%">
+              <stop offset="0%" stop-color="#2563EB" />
+              <stop offset="50%" stop-color="#4F46E5" />
+              <stop offset="100%" stop-color="#7C3AED" />
+            </linearGradient>
+          </defs>
+          <path d="M13.4 10.6 L29.1 15.9 C31.0 16.5 33.0 16.5 34.9 15.9 L50.6 10.6 C56.3 8.6 61.1 14.2 58.1 19.6 L37.0 54.0 C34.7 57.8 29.3 57.8 27.0 54.0 L5.9 19.6 C2.9 14.2 7.7 8.6 13.4 10.6 Z" fill="url(#snLogoGrad)" />
+        </svg>
+        <span class="sn-title">Snagly</span>
+      </div>
+      <span class="sn-found-pill" id="foundBadge">0 found</span>
+    </header>
+
+    <div class="sn-divider"></div>
+
+    <!-- 2. Control 1: Auto Detect All Sites -->
+    <div class="sn-row">
+      <label class="sn-label" for="toggleAutoAll">Auto Detect All Sites</label>
+      <label class="sn-switch">
+        <input type="checkbox" id="toggleAutoAll" checked />
+        <span class="sn-slider"></span>
+      </label>
+    </div>
+
+    <div class="sn-divider"></div>
+
+    <!-- 3. Control 2: Detect Video on This Site + Remember this site -->
+    <div class="sn-group">
+      <div class="sn-row">
+        <label class="sn-label" for="toggleThisSite">Detect Video on This Site</label>
+        <label class="sn-switch">
+          <input type="checkbox" id="toggleThisSite" checked />
+          <span class="sn-slider"></span>
+        </label>
+      </div>
+      <label class="sn-remember-row" for="checkRememberSite">
+        <input type="checkbox" id="checkRememberSite" class="sn-checkbox" />
+        <span class="sn-remember-text">Remember this site</span>
+      </label>
+    </div>
+
+    <div class="sn-divider"></div>
+
+    <!-- 4. Control 3: Bulk Select -->
+    <div class="sn-row">
+      <label class="sn-label" for="toggleBulkSelect">Bulk Select</label>
+      <label class="sn-switch">
+        <input type="checkbox" id="toggleBulkSelect" />
+        <span class="sn-slider"></span>
+      </label>
+    </div>
+
+    <div class="sn-divider"></div>
+
+    <!-- 5. Control 4: Target Quality -->
+    <div class="sn-row">
+      <label class="sn-label" for="selectTargetQuality">Target Quality</label>
+      <div class="sn-select-wrap">
+        <select id="selectTargetQuality" class="sn-select" aria-label="Target Quality">
+          <option value="best">Best Available</option>
+          <option value="2160">2160p (4K)</option>
+          <option value="1440">1440p</option>
+          <option value="1080" selected>1080p</option>
+          <option value="720">720p</option>
+          <option value="480">480p</option>
+          <option value="360">360p</option>
+        </select>
+        <span class="sn-select-caret" aria-hidden="true">▾</span>
+      </div>
+    </div>
+
+    <div class="sn-divider"></div>
+
+    <!-- 6. Control 5: Quality Fallback + Dynamic Helper Text -->
+    <div class="sn-group sn-fallback-group">
+      <div class="sn-row">
+        <span class="sn-label">Quality Fallback</span>
+        <button type="button" id="btnQualityFallback" class="sn-pill-btn" aria-live="polite">
+          ↓ Lower first
+        </button>
+      </div>
+      <p class="sn-helper" id="fallbackHelperText">
+        If 1080p is unavailable, picks 720p first or higher
+      </p>
+    </div>
+  </main>
+
+  <script src="snagly_bridge_shim.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

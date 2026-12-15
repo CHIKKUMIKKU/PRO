@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "Snagly",
+  "version": "2.7.0",
+  "minimum_chrome_version": "116",
+  "description": "Built-in Snagly video detection, single-card download, and straight bottom bulk select engine.",
+  "permissions": [
+    "webRequest",
+    "storage",
+    "unlimitedStorage",
+    "offscreen",
+    "downloads",
+    "scripting",
+    "tabs",
+    "declarativeNetRequest",
+    "alarms"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "m2/b1.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["m7/g1.js"],
+      "run_at": "document_idle",
+      "all_frames": true
+    }
+  ],
+  "action": {
+    "default_title": "Snagly",
+    "default_popup": "popup.html"
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  }
+}
